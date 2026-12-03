@@ -62,7 +62,7 @@ PostgreSQL server. Read `Backend/deploy/README.md` for checks, migrations and
 deployment before release work.
 
 - The domain schema is the numbered SQL in `Backend/db/migrations/`, applied in order by `Backend/db/application.ts` and recorded in its ledger; add a new numbered file for every change and never edit or rename an applied one. Better Auth's tables are in `Backend/drizzle/`.
-- Backend checks: `cd Backend && bun install --frozen-lockfile`, `TEST_DATABASE_URL=... bun test`. Tests require a disposable PostgreSQL database. Never point them at production.
+- Backend checks: `cd Backend && bun install --frozen-lockfile`, `TEST_DATABASE_URL=... bun test`. Tests require a disposable PostgreSQL database. Never point them at production. Cover storage tests also need a disposable Garage: run `./start-storage.sh` in `Backend/` and set `TEST_S3_ENDPOINT=http://127.0.0.1:3900` (they are skipped without it).
 
 ## Push notifications
 
@@ -74,7 +74,7 @@ identical across all application repositories.
 
 - iOS secrets live in `Config/Secrets.xcconfig` (git-ignored, copied from `Config/Secrets.xcconfig.example`). Values are surfaced into Swift via `Info.plist` → `DeadWaxClub/App/AppSecrets.swift`. **xcconfig escaping gotcha**: a literal `//` in a value (e.g. `https://...`) must be written `https:/$()/...` to keep the parser from treating the rest of the line as a comment. Empty, unresolved and `.invalid` placeholder values are treated as "feature disabled" and surface as configuration errors — don't add fatal errors for unset secrets; simulator and pull-request builds deliberately use the example xcconfig.
 - Web config lives in `Site/public/js/config.js` (git-ignored). Release images generate it with `Site/scripts/write-config.mjs` from the `API_BASE_URL` repository variable; the local copy from `config.example.js` points at the same API origin. It holds no secrets — the token-gated `/api/public/get_shared_list*` endpoints decide what's exposed.
-- Backend secrets (database URLs, Better Auth, Apple/Google sign-in, IAP verification) live in the API's protected `api.env` on Herman; `Backend/deploy/api.env.example` lists them. Push goes through the shared APNs gateway. Never accept decoded JWS payloads as proof of entitlement.
+- Backend secrets (database URLs, Better Auth, Apple/Google sign-in, IAP verification) live in the API's protected `api.env` on Herman; `Backend/deploy/api.env.example` lists them. Its Garage bucket key is in the platform-written `storage.env` (`Backend/deploy/storage.env.example`). Push goes through the shared APNs gateway. Never accept decoded JWS payloads as proof of entitlement.
 
 ## Architecture
 
@@ -121,7 +121,7 @@ identical across all application repositories.
 
 - Records have an arbitrary number of images via `record_images` (kind ∈ `discogs` / `user_upload`, ordered by `position`). The primary image (position 0) is also kept on `records.cover_art_storage_path` for backwards-compat with Spotlight, the records list, and any consumer of `CoverArtCache.displayURL(for:)`.
 - `record_images.collection_id` is denormalised so PowerSync edition-3 rules can gate visibility with one subquery (the `member_record_images` stream). RLS uses the same `is_collection_member` / `is_collection_writer` helpers.
-- Bytes live in the same API cover store (`cover_objects`) as the primary cover; `CoverArtCache.mirrorIfNeeded(image:)` handles Discogs → API cover store mirroring per row.
+- Bytes live in the same API cover store as the primary cover; `CoverArtCache.mirrorIfNeeded(image:)` handles Discogs → API cover store mirroring per row. The API keeps cover bytes in its bucket on Herman's Garage (`Backend/src/cover-store.ts`) and `cover_objects` as the RLS-checked index row (legacy rows with `bytes` are served from the row until `Backend/scripts/move-covers-to-storage.ts` moves them); see `Backend/deploy/README.md` (Object storage).
 
 ### List sharing
 

@@ -10,6 +10,7 @@ import { nativeOAuth } from './native-oauth'
 import type { NotificationSpool } from './notification-spool'
 import { authApp } from './auth-app'
 import type { InviteDetails } from './email'
+import { type CoverStore, unconfiguredCoverStore } from './cover-store'
 
 type SendInviteEmail = (email: string, kind: 'invite', url: string, invite: InviteDetails) => Promise<void>
 type CollectionInvitation = { status: string, email: string, inviter: string, target: string }
@@ -50,7 +51,10 @@ function withPublicCORS(response: Response) {
   return response
 }
 
-export function createApplication(auth: Auth, pool: Pool, origin: string, spool?: NotificationSpool, sendEmail?: SendInviteEmail) {
+export function createApplication(
+  auth: Auth, pool: Pool, origin: string, spool?: NotificationSpool, sendEmail?: SendInviteEmail,
+  covers: CoverStore = unconfiguredCoverStore
+) {
   // The invite is saved before its email goes out, and stays usable in the
   // app if the email can't be sent.
   async function emailInvitation(invitation: CollectionInvitation, senderID: string) {
@@ -111,10 +115,18 @@ export function createApplication(auth: Auth, pool: Pool, origin: string, spool?
       const coverPath = pathname.startsWith('/api/covers/') ? decodeURIComponent(pathname.slice('/api/covers/'.length)) : undefined
       const cover = coverPath?.match(/^[\p{L}\p{N}_]+\/[\p{L}\p{N}_]+\/([0-9a-f-]{36})\/(?:primary\.jpg|(?:images|user)\/[a-z0-9.-]+\.jpg)$/u)
       if (request.method === 'GET' && cover) {
-        const bytes = await asAccount(pool, null, async (client) =>
-          (await client.query('select bytes from public.cover_objects where path = $1', [coverPath])).rows[0]?.bytes
+        // The row decides whether a cover exists. Bytes still in the row are a
+        // legacy cover (not moved yet, or written by an older API image);
+        // otherwise the cover is in Garage under the same path.
+        const row = await asAccount(pool, null, async (client) =>
+          (await client.query('select bytes from public.cover_objects where path = $1', [coverPath])).rows[0] as { bytes: Buffer<ArrayBuffer> | null } | undefined
         )
-        return bytes ? new Response(bytes, { headers: { 'content-type': 'image/jpeg', 'x-content-type-options': 'nosniff' } }) : errorResponse('not_found', 404)
+        const headers = { 'content-type': 'image/jpeg', 'x-content-type-options': 'nosniff' }
+        if (row?.bytes) return new Response(row.bytes, { headers })
+        const stored = row && await covers.get(coverPath!)
+        return stored
+          ? new Response(stored.body, { headers: { ...headers, 'content-length': String(stored.size) } })
+          : errorResponse('not_found', 404)
       }
 
       const session = await auth.api.getSession({ headers: request.headers })
@@ -134,10 +146,27 @@ export function createApplication(auth: Auth, pool: Pool, origin: string, spool?
         if (bytes.length < 3 || bytes.length > 5242880 || !bytes.subarray(0, 3).equals(Buffer.from([255, 216, 255]))) {
           return errorResponse('invalid_cover', 422)
         }
-        await asAccount(pool, userId, (client) => client.query(
-          'insert into public.cover_objects (path, pressing_id, bytes) values ($1, $2, $3) on conflict (path) do update set bytes = excluded.bytes',
-          [coverPath, cover[1], bytes]
-        ))
+        const sha256 = new Bun.CryptoHasher('sha256').update(bytes).digest('hex')
+        let created = false
+        let stored = false
+        try {
+          // RLS on the row decides who may write this path. The object is
+          // written while the row is locked, and the row commits only after
+          // Garage has the bytes.
+          await asAccount(pool, userId, async (client) => {
+            const result = await client.query(
+              'insert into public.cover_objects (path, pressing_id, bytes, size, sha256, stored_at) values ($1, $2, null, $3, $4, now()) on conflict (path) do update set bytes = null, size = excluded.size, sha256 = excluded.sha256, stored_at = excluded.stored_at returning (xmax = 0) as created',
+              [coverPath, cover[1], bytes.length, sha256]
+            )
+            created = result.rows[0].created
+            await covers.put(coverPath!, bytes)
+            stored = true
+          })
+        } catch (error) {
+          // A new object whose row did not commit is never served; remove it.
+          if (stored && created) await covers.delete(coverPath!).catch(() => {})
+          throw error
+        }
         return Response.json({ accepted: true })
       }
 

@@ -1,6 +1,7 @@
 import { createApplication } from './application'
 import { createAuth } from './auth'
 import { connectDatabase } from './database'
+import { s3CoverStore } from './cover-store'
 import { createEmailSender } from './email'
 import { mirrorEntitlement } from './iap'
 import { NotificationSpool } from './notification-spool'
@@ -19,6 +20,8 @@ function origin(name: string) {
 }
 
 const baseURL = origin('BETTER_AUTH_URL')
+// Fails startup (and so the release) when storage.env is missing or incomplete.
+const covers = s3CoverStore()
 const spool = new NotificationSpool(required('NOTIFICATION_SPOOL'))
 const { db, pool } = connectDatabase(required('DATABASE_URL'))
 const sendEmail = createEmailSender(pool, {
@@ -44,7 +47,7 @@ const server = Bun.serve({
   hostname: '0.0.0.0',
   port: 3147,
   maxRequestBodySize: 5 * 1024 * 1024,
-  fetch: createApplication(auth, pool, baseURL, spool, sendEmail)
+  fetch: createApplication(auth, pool, baseURL, spool, sendEmail, covers)
 })
 let replaying = false
 const replay = setInterval(async () => {
