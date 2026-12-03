@@ -43,6 +43,10 @@ jobs:
         run: sh ../Scripts/check-shared-infra.sh
       - run: bunx --no-install tsc --noEmit
       - run: bun scripts/ci-database.ts
+      # Apps with object storage test it against a disposable Garage.
+      - name: Start disposable object storage
+        if: hashFiles('Backend/start-storage.sh') != ''
+        run: ./start-storage.sh && echo "TEST_S3_ENDPOINT=http://127.0.0.1:3900" >> "$GITHUB_ENV"
       - run: bun test
       - run: bun build src/index.ts --target=bun --outdir=dist --packages=external
       - name: Build candidate image
