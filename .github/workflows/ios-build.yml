@@ -41,7 +41,7 @@ jobs:
       SCHEME: DeadWaxClub
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Verify shared files
         run: |
           set -euo pipefail
