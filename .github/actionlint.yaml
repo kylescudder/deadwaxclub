@@ -1,0 +1,4 @@
+# xcode-27 is a GitHub-hosted label in the house workflow. Older actionlint
+# runner catalogues need it declared here until their catalogue catches up.
+self-hosted-runner:
+  labels: [xcode-27]
