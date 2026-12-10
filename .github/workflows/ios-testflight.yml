@@ -126,7 +126,7 @@ jobs:
           printf '### TestFlight\n\nUploaded and processed build %s from `%s`.\n' "$BUILD_NUMBER" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
       - name: Release evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ env.SCHEME }}-release-evidence-${{ github.run_number }}-${{ github.run_attempt }}
           path: |
