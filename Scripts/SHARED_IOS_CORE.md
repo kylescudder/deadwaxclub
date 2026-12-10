@@ -260,3 +260,10 @@ apps) and `project.yml`. The site has its own hooks, starting with
 `Site/app.json`; see `SHARED_SITE.md`. Give the test target the
 `-module-alias AppUnderTest=<App>` flag. All five checks must pass before the
 first pull request.
+
+## Release hooks and offline apps
+
+See `SHARED_IOS_RELEASE.md` for the shared release subset and the app-specific
+`Scripts/ci/prepare-release.sh` and `Scripts/ci/verify-release.sh` hooks. Offline
+apps carry that subset without unused feature cores. Full-stack apps keep all
+existing core manifests; release helper files are also covered by this manifest.

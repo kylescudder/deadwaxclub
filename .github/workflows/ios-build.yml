@@ -7,11 +7,23 @@ on:
     paths:
       - 'DeadWaxClub/**'
       - 'DeadWaxClubTests/**'
+      - 'DeadWaxClubUITests/**'
       - 'DeadWaxClubWidgets/**'
       - 'project.yml'
-      - 'Config/Secrets.xcconfig.example'
+      - 'Config/**'
       - 'Scripts/**'
-      - '.github/workflows/ios-build.yml'
+      - '.github/workflows/ios-*.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'DeadWaxClub/**'
+      - 'DeadWaxClubTests/**'
+      - 'DeadWaxClubUITests/**'
+      - 'DeadWaxClubWidgets/**'
+      - 'project.yml'
+      - 'Config/**'
+      - 'Scripts/**'
+      - '.github/workflows/ios-*.yml'
 
 permissions:
   contents: read
@@ -22,70 +34,51 @@ concurrency:
 
 jobs:
   build:
-    name: Build for simulator
+    name: Build and test for simulator
     runs-on: macos-26
     timeout-minutes: 30
     env:
       SCHEME: DeadWaxClub
-
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Verify shared iOS core checksums
-        run: sh Scripts/check-shared-ios-core.sh
-
-      - name: Verify shared push core checksums
-        run: sh Scripts/check-shared-push-core.sh
-
-      - name: Verify shared auth checksums
-        run: sh Scripts/check-shared-auth.sh
-
-      # Only apps that let people share their data carry the sharing core.
-      - name: Verify shared sharing core checksums
-        run: if [ -f Scripts/check-shared-sharing-core.sh ]; then sh Scripts/check-shared-sharing-core.sh; fi
-
+      - name: Verify shared files
+        run: |
+          set -euo pipefail
+          for core in ios-core push-core auth sharing-core ios-release; do
+            check="Scripts/check-shared-$core.sh"
+            if [[ -f "$check" ]]; then sh "$check"; fi
+          done
+      - name: Validate release scripts
+        run: python3 -m unittest discover -s Scripts/ci -p 'test_*.py' -v
       - name: Show Xcode version
         run: xcodebuild -version
-
-      - name: Install iOS platform (if missing)
-        run: sudo xcodebuild -downloadPlatform iOS || true
-
       - name: Install xcodegen
         run: brew install xcodegen
-
       - name: Write build xcconfig
         run: cp Config/Secrets.xcconfig.example Config/Secrets.xcconfig
-
       - name: Generate Xcode project
         run: xcodegen generate
-
       - name: Resolve Swift packages
-        run: |
-          xcodebuild -resolvePackageDependencies \
-            -project "$SCHEME.xcodeproj" \
-            -scheme "$SCHEME"
-
+        run: xcodebuild -resolvePackageDependencies -project "$SCHEME.xcodeproj" -scheme "$SCHEME"
       - name: Build
         run: |
           set -o pipefail
-          xcodebuild build \
-            -project "$SCHEME.xcodeproj" \
-            -scheme "$SCHEME" \
-            -configuration Debug \
-            -destination "generic/platform=iOS Simulator" \
-            CODE_SIGNING_ALLOWED=NO
-
-      - name: Unit tests
+          xcodebuild build -project "$SCHEME.xcodeproj" -scheme "$SCHEME" \
+            -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
+      - name: Tests
         run: |
           set -o pipefail
-          # Use whichever iPhone simulator the runner image ships, so a new
-          # Xcode image doesn't break the job by renaming devices.
           simulator_id="$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/{print $2; exit}')"
-          test -n "$simulator_id" || (echo "::error::No available iPhone simulator" && exit 1)
-          xcodebuild test \
-            -project "$SCHEME.xcodeproj" \
-            -scheme "$SCHEME" \
-            -configuration Debug \
-            -destination "platform=iOS Simulator,id=$simulator_id" \
-            CODE_SIGNING_ALLOWED=NO
+          test -n "$simulator_id" || (echo '::error::No available iPhone simulator' && exit 1)
+          xcodebuild test -project "$SCHEME.xcodeproj" -scheme "$SCHEME" \
+            -configuration Debug -destination "platform=iOS Simulator,id=$simulator_id" \
+            -resultBundlePath build/TestResults.xcresult CODE_SIGNING_ALLOWED=NO
+      - name: Test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.SCHEME }}-test-results
+          path: build/TestResults.xcresult
+          if-no-files-found: ignore
+          retention-days: 7
