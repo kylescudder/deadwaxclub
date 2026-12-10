@@ -37,8 +37,11 @@ Pull requests and main pushes run simulator tests. Main pushes affecting app
 or release files run the TestFlight workflow; a manual run on main also uploads.
 TestFlight repeats the tests before signing so direct main pushes cannot skip
 them. Build numbers use `<workflow run number>.<attempt>`, including retries.
-Manual releases on other branches are skipped. Both workflows use the house
-`xcode-27` hosted runner label; release checks require the iOS 27 SDK.
+Manual releases on other branches are skipped. Simulator CI uses the house
+`macos-26` hosted runner image. TestFlight uses `xcode-27` and requires the
+iOS 27 SDK. Keep simulator checks on the established image when the newer
+release runner pool cannot allocate a machine; a green E2E/security check
+does not replace a completed simulator build/test job.
 
 Signing checks enforce exact profile name, bundle ID and team, App Store
 distribution, iOS platform, expiry and a matching valid installed identity.
