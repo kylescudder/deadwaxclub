@@ -14,7 +14,7 @@ ARG API_URL
 RUN if [ -f scripts/write-config.mjs ]; then API_URL="$API_URL" bun scripts/write-config.mjs; fi \
     && bun run build && bun run check:site
 
-FROM caddy:2.11.7@sha256:36c24ad91a7ff7bc4c87fe22bfa8df3c4b18da0773d73fc12ee2c52b98c0bb7e
+FROM caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
 # Port 8080 needs no privileged bind capability; drop the upstream file capability
 # so the binary can execute with the runtime capability set empty.
 RUN setcap -r /usr/bin/caddy
