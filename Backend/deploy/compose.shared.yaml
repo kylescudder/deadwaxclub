@@ -24,7 +24,7 @@ services:
       ingress: {}
   sync:
     # Pinned here so a Backend release ships the PowerSync version with the API.
-    image: journeyapps/powersync-service@sha256:d044b6c685a1076722cf47ca487adbe5ab758ee778707eca26f2169695f1da64
+    image: journeyapps/powersync-service@sha256:978df3a7aedebebb5df9704a805fb2014ecce49b184dd7521b42ff1eaf1e898e
     command: [start, -r, unified]
     restart: unless-stopped
     user: '1000:1000'
