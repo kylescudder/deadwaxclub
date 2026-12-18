@@ -248,6 +248,9 @@ final class SharedAuthClientTests: XCTestCase {
         let auth = AuthClient(sessionStore: store, defaults: defaults, api: APIClient(session: urlSession, baseURL: URL(string: "https://auth.example.test")!, configurationError: nil))
         await auth.bootstrap(offlineAccount: { ([owner], false) })
         XCTAssertTrue(auth.canAccessMainApp)
+        // Bootstrap re-saves the session in its own encoding, so compare with
+        // the stored bytes from here rather than the fixture's key order.
+        let stored = try XCTUnwrap(store.data)
 
         UnauthorizedProtocol.onStart = { urlProtocol in
             XCTAssertEqual(urlProtocol.request.value(forHTTPHeaderField: "Authorization"), "Bearer kept-session")
@@ -258,7 +261,7 @@ final class SharedAuthClientTests: XCTestCase {
         // A server outage is not a rejected session: stay signed in.
         XCTAssertTrue(auth.canAccessMainApp)
         XCTAssertEqual(auth.currentUserID, owner)
-        XCTAssertEqual(store.data, saved)
+        XCTAssertEqual(store.data, stored)
 
         UnauthorizedProtocol.onStart = { urlProtocol in
             XCTAssertEqual(urlProtocol.request.value(forHTTPHeaderField: "Authorization"), "Bearer kept-session")
