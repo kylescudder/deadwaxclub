@@ -51,3 +51,6 @@ Backend/artifacts/
 # Deadwax extras
 # Local list viewer config; release images generate it from API_BASE_URL.
 Site/public/js/config.js
+
+# Test reports
+Backend/test-results/
