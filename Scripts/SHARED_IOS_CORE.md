@@ -67,6 +67,9 @@ The shared files read app-specific values from these places only:
 
 - `project.yml` `name:` — the target, scheme, project and folder name, and the
   test target's `-module-alias AppUnderTest=<App>` flag.
+- `Scripts/ci/minimum-tests` — the fewest iOS, backend and site tests CI must
+  run (`IOS_TESTS`, `BACKEND_TESTS`, `SITE_E2E_TESTS`). Raise a floor with the
+  tests that add to it.
 - The `*.auth` URL type in `project.yml` — `AppSecrets.authRedirectURL`.
 - `Auth/AuthAppConfiguration.swift` — callback scheme, Keychain service and
   other values the shared auth code needs, plus the sign-in screen's logo,
@@ -158,7 +161,13 @@ The shared files read app-specific values from these places only:
   `OTHER_SWIFT_FLAGS: $(inherited) -module-alias AppUnderTest=<App>` in
   `project.yml`, so `Shared*Tests.swift` never name an app.
 - **CI.** `ios-build.yml` runs the shared checks, an unsigned simulator build
-  and the unit tests on any available iPhone simulator. `ios-testflight.yml`
+  and the unit tests on any available iPhone simulator. It then fails the run
+  if any test failed, skipped, needed a retry or went missing: `Scripts/e2e/verify-xcresult.ts`
+  reads the result bundle and compares it with `IOS_TESTS` in the app's
+  `Scripts/ci/minimum-tests`. `Scripts/check-test-hygiene.sh` rejects committed
+  focused, skipped, disabled, retried or placeholder tests in `<App>Tests/` and
+  `<App>UITests/`; `ci-backend.yml` and `e2e.yml` apply both checks to the
+  backend and site suites. `ios-testflight.yml`
   archives `main` with manual signing, verifies the release endpoints and the
   archived configuration, and uploads to TestFlight.
 

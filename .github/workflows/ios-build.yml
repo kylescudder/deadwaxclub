@@ -41,7 +41,7 @@ jobs:
       SCHEME: DeadWaxClub
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Verify shared files
         run: |
           set -euo pipefail
@@ -49,6 +49,15 @@ jobs:
             check="Scripts/check-shared-$core.sh"
             if [[ -f "$check" ]]; then sh "$check"; fi
           done
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.4
+      - name: Check test hygiene
+        run: |
+          set -euo pipefail
+          folders=("${SCHEME}Tests")
+          if [[ -d "${SCHEME}UITests" ]]; then folders+=("${SCHEME}UITests"); fi
+          sh Scripts/check-test-hygiene.sh "${folders[@]}"
       - name: Validate release scripts
         run: python3 -m unittest discover -s Scripts/ci -p 'test_*.py' -v
       - name: Show Xcode version
@@ -74,9 +83,16 @@ jobs:
           xcodebuild test -project "$SCHEME.xcodeproj" -scheme "$SCHEME" \
             -configuration Debug -destination "platform=iOS Simulator,id=$simulator_id" \
             -resultBundlePath build/TestResults.xcresult CODE_SIGNING_ALLOWED=NO
+      # xcodebuild passes a run that dropped or skipped tests, so check the
+      # results against the app's floor in Scripts/ci/minimum-tests.
+      - name: Check every test ran
+        run: |
+          set -euo pipefail
+          . Scripts/ci/minimum-tests
+          bun Scripts/e2e/verify-xcresult.ts --minimum "$IOS_TESTS" --bundle "${SCHEME}Tests" build/TestResults.xcresult
       - name: Test evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ env.SCHEME }}-test-results
           path: build/TestResults.xcresult

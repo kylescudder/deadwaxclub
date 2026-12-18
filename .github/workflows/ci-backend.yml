@@ -10,6 +10,9 @@ on:
         ".github/workflows/ci-backend.yml",
         ".github/workflows/release-backend.yml",
         "Scripts/*infra*",
+        "Scripts/check-test-hygiene.sh",
+        "Scripts/ci/minimum-tests",
+        "Scripts/e2e/verify-test-results.ts",
       ]
 permissions:
   contents: read
@@ -35,7 +38,7 @@ jobs:
       HUSKY: "0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: "1.4.4"
       - run: bun install --frozen-lockfile
@@ -47,7 +50,29 @@ jobs:
       - name: Start disposable object storage
         if: hashFiles('Backend/start-storage.sh') != ''
         run: ./start-storage.sh && echo "TEST_S3_ENDPOINT=http://127.0.0.1:3900" >> "$GITHUB_ENV"
-      - run: bun test
+      - name: Check test hygiene
+        run: |
+          set -euo pipefail
+          folders=(test)
+          if [[ -d e2e ]]; then folders+=(e2e); fi
+          sh ../Scripts/check-test-hygiene.sh "${folders[@]}"
+      # bun test passes a run that dropped or skipped tests, so check the
+      # JUnit report against the app's floor in Scripts/ci/minimum-tests.
+      # Bun does not create the report folder, and still exits 0 without it.
+      - run: mkdir -p test-results && bun test --reporter=junit --reporter-outfile=test-results/junit.xml
+      - name: Check every test ran
+        run: |
+          set -eu
+          . ../Scripts/ci/minimum-tests
+          bun ../Scripts/e2e/verify-test-results.ts --minimum "$BACKEND_TESTS" test-results/junit.xml
+      - name: Save test report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-test-results
+          path: Backend/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
       - run: bun build src/index.ts --target=bun --outdir=dist --packages=external
       - name: Build candidate image
         working-directory: .

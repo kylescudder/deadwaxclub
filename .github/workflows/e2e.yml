@@ -27,6 +27,14 @@ jobs:
           set -o pipefail
           mkdir -p artifacts/e2e-ci
           bun run test:e2e 2>&1 | tee artifacts/e2e-ci/run.log
+      # Playwright passes a run whose specs stopped registering tests, so check
+      # the JUnit report against the app's floor in Scripts/ci/minimum-tests.
+      - name: Check every test ran
+        run: |
+          set -eu
+          sh ../Scripts/check-test-hygiene.sh e2e
+          . ../Scripts/ci/minimum-tests
+          bun ../Scripts/e2e/verify-test-results.ts --minimum "$SITE_E2E_TESTS" test-results/junit.xml
       - name: Save test reports and evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

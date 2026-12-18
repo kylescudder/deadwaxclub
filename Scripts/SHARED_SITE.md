@@ -91,7 +91,10 @@ as a share link viewer, passes `canonical={false}` so it has no `og:url`.
 - `ci-site.yml` runs the shared check, the site checks in the pinned Bun image,
   then builds the production image and smoke-tests it under `compose.yaml`:
   revision header, cache headers, 404s, every page and route, and the
-  association's content type. `e2e.yml` runs the Playwright tests.
+  association's content type. `e2e.yml` runs the Playwright tests, then fails
+  on any committed focused or skipped test (`Scripts/check-test-hygiene.sh`)
+  and on a JUnit report (`Site/test-results/junit.xml`) with a failed or
+  skipped test or fewer than `SITE_E2E_TESTS` in `Scripts/ci/minimum-tests`.
 - `release-site.yml` repeats CI, builds an attested multi-architecture image,
   and asks the app's deploy-core receiver at `DEPLOY_HOST` to deploy that
   digest. It then waits for `SITE_BASE_URL` to report the commit.
