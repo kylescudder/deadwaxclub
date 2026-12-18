@@ -173,6 +173,25 @@ final class SharedAuthClientTests: XCTestCase {
         XCTAssertNil(token)
     }
 
+    func testUnreadableSavedSessionFallsBackToSignInAndKeepsTheStoredBytes() async throws {
+        let owner = UUID()
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: UUID().uuidString))
+        let store = MemoryStore()
+        let damaged = Data("not a saved session".utf8)
+        store.data = damaged
+        let auth = AuthClient(sessionStore: store, defaults: defaults)
+        await auth.bootstrap(offlineAccount: { ([owner], false) })
+        XCTAssertEqual(auth.state, .signedOut)
+        XCTAssertFalse(auth.canAccessMainApp)
+        XCTAssertNil(auth.currentUserID)
+        XCTAssertNil(auth.lastError)
+        let token = await auth.currentAccessToken()
+        XCTAssertNil(token)
+        // Only an explicit sign-out wipes stored state.
+        XCTAssertEqual(store.data, damaged)
+        XCTAssertEqual(defaults.string(forKey: AuthClient.ownerKey), owner.uuidString.lowercased())
+    }
+
     func testSavedOwnerCannotSupplyTokenForAnotherAccountOrRecovery() async throws {
         let owner = UUID()
         let defaults = try XCTUnwrap(UserDefaults(suiteName: UUID().uuidString))
