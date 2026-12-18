@@ -58,7 +58,8 @@ jobs:
           sh ../Scripts/check-test-hygiene.sh "${folders[@]}"
       # bun test passes a run that dropped or skipped tests, so check the
       # JUnit report against the app's floor in Scripts/ci/minimum-tests.
-      - run: bun test --reporter=junit --reporter-outfile=test-results/junit.xml
+      # Bun does not create the report folder, and still exits 0 without it.
+      - run: mkdir -p test-results && bun test --reporter=junit --reporter-outfile=test-results/junit.xml
       - name: Check every test ran
         run: |
           set -eu
