@@ -6,14 +6,16 @@
 // and let the minimum catch the missing tests.
 //
 //   bun test --reporter=junit --reporter-outfile=<junit.xml>
-//   bun Backend/scripts/verify-test-results.ts --minimum <n> <junit.xml>
+//   bun Scripts/e2e/verify-test-results.ts --minimum <n> <junit.xml>
 //
 // The site's Playwright suite writes Site/test-results/junit.xml for the same
-// check. Shared by every backend (Scripts/SHARED_INFRA.md).
+// check. A test that made no assertions passes whatever the code does, so a
+// report that counts assertions (bun's does; Playwright's does not) fails on a
+// test with none. Shared by every app (Scripts/SHARED_IOS_RELEASE.md).
 import { readFile } from 'node:fs/promises'
 
 function usage(message: string): never {
-  console.error(`${message}\nUsage: bun Backend/scripts/verify-test-results.ts --minimum <n> <junit.xml>`)
+  console.error(`${message}\nUsage: bun Scripts/e2e/verify-test-results.ts --minimum <n> <junit.xml>`)
   process.exit(2)
 }
 
@@ -56,6 +58,9 @@ const declared = attribute('tests')
 const cases = [...report.matchAll(/<testcase\b[^>]*?(\/>|>([\s\S]*?)<\/testcase>)/g)]
 const skipped = cases.filter((match) => /<skipped\b/.test(match[2] ?? '')).length
 const failed = cases.filter((match) => /<(failure|error)\b/.test(match[2] ?? '')).length
+const unasserted = cases
+  .filter((match) => !/<skipped\b/.test(match[2] ?? '') && /\bassertions="0"/.test(match[0].slice(0, match[0].indexOf('>'))))
+  .map((match) => match[0].match(/\bname="([^"]*)"/)?.[1] ?? '(unnamed)')
 const passed = cases.length - skipped - failed
 
 console.log(
@@ -70,6 +75,7 @@ const problems = [
   attribute('failures') > 0 && failed === 0 && `the report declares ${attribute('failures')} failures`,
   attribute('errors') > 0 && `the report declares ${attribute('errors')} errors outside tests`,
   failed > 0 && `${failed} failed`,
+  unasserted.length > 0 && `${unasserted.length} made no assertions: ${unasserted.join(', ')}`,
   skipped > 0 && `${skipped} skipped or todo`,
   cases.length < minimum && `only ${cases.length} ran, below the minimum of ${minimum}`
 ].filter(Boolean)

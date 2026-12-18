@@ -290,4 +290,7 @@ end $$;
 --   insert into public.records (id, record_pressing_id, collection_id, status)
 --   values (gen_random_uuid(), '<pressing UUID>', '<collection UUID>', 'owned');
 
+-- Reached only when every check above passed; the test asserts this row.
+select 'all record creation quota checks passed' as outcome;
+
 rollback;

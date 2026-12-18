@@ -60,7 +60,12 @@ test('a signed-in user can create a record and the lifetime ledger is written', 
 test('authoritative record creation quota and entitlement checks pass', async () => {
   await refreshLease()
   const checks = await readFile(new URL('./record-creation-quota-checks.sql', import.meta.url), 'utf8')
-  await pool.query(checks)
+  // A multi-statement query returns one result per statement. The script ends
+  // with an outcome row it only reaches when every check passed.
+  const results = [await pool.query(checks)].flat() as unknown as { rows: { outcome?: string }[] }[]
+  expect(results.flatMap((result) => result.rows)).toContainEqual({
+    outcome: 'all record creation quota checks passed'
+  })
 })
 
 
