@@ -2,6 +2,6 @@
 # ci-backend.yml and e2e.yml source this file and fail a run below its floor, or
 # one with any failed, skipped or retried test. Raise a floor when you add
 # tests; lower it only when a pull request removes tests and says why.
-IOS_TESTS=142
+IOS_TESTS=143
 BACKEND_TESTS=33
 SITE_E2E_TESTS=10

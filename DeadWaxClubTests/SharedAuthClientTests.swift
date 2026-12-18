@@ -235,6 +235,40 @@ final class SharedAuthClientTests: XCTestCase {
         UnauthorizedProtocol.onStart = nil
     }
 
+    func testServerErrorKeepsTheSessionAndTheNextCallRecovers() async throws {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [UnauthorizedProtocol.self]
+        let urlSession = URLSession(configuration: configuration)
+        defer { urlSession.invalidateAndCancel(); UnauthorizedProtocol.onStart = nil }
+        let owner = UUID()
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: UUID().uuidString))
+        let store = MemoryStore()
+        let saved = session(user: owner, token: "kept-session")
+        store.data = saved
+        let auth = AuthClient(sessionStore: store, defaults: defaults, api: APIClient(session: urlSession, baseURL: URL(string: "https://auth.example.test")!, configurationError: nil))
+        await auth.bootstrap(offlineAccount: { ([owner], false) })
+        XCTAssertTrue(auth.canAccessMainApp)
+
+        UnauthorizedProtocol.onStart = { urlProtocol in
+            XCTAssertEqual(urlProtocol.request.value(forHTTPHeaderField: "Authorization"), "Bearer kept-session")
+            urlProtocol.finish(status: 503, data: Data(#"{"code":"temporarily_unavailable"}"#.utf8))
+        }
+        do { _ = try await auth.api.request("api/me"); XCTFail("Expected a server error") }
+        catch { XCTAssertEqual((error as? URLError)?.code, .resourceUnavailable) }
+        // A server outage is not a rejected session: stay signed in.
+        XCTAssertTrue(auth.canAccessMainApp)
+        XCTAssertEqual(auth.currentUserID, owner)
+        XCTAssertEqual(store.data, saved)
+
+        UnauthorizedProtocol.onStart = { urlProtocol in
+            XCTAssertEqual(urlProtocol.request.value(forHTTPHeaderField: "Authorization"), "Bearer kept-session")
+            urlProtocol.finish(status: 200, data: Data(#"{"ok":true}"#.utf8))
+        }
+        let data = try await auth.api.request("api/me")
+        XCTAssertEqual(String(decoding: data, as: UTF8.self), #"{"ok":true}"#)
+        XCTAssertTrue(auth.canAccessMainApp)
+    }
+
     func testExpectedTokenMismatchFailsBeforeNetwork() async {
         let client = APIClient(baseURL: URL(string: "https://auth.example.test")!, configurationError: nil)
         client.token = "new"
