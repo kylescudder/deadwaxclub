@@ -5,21 +5,25 @@ name: ${BACKEND_PROJECT:?app project name required}
 services:
   deadwax-api:
     extends: { file: compose.shared.yaml, service: api }
+    # app-only: begin
     # Merged with the shared service: storage.env (0600, next to this file) holds
     # the API's cover bucket key on Herman's Garage, written by the platform's
     # Garage provisioning; platform-storage is the only network that reaches it.
     env_file: ./storage.env
     networks:
       platform-storage: {}
+    # app-only: end
   deadwax-sync:
     extends: { file: compose.shared.yaml, service: sync }
 networks:
   platform-db:
     external: true
     name: platform-db
+  # app-only: begin
   platform-storage:
     external: true
     name: platform-storage
+  # app-only: end
   app-sync:
     internal: true
   ingress:

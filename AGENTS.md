@@ -121,7 +121,7 @@ identical across all application repositories.
 
 - Records have an arbitrary number of images via `record_images` (kind ∈ `discogs` / `user_upload`, ordered by `position`). The primary image (position 0) is also kept on `records.cover_art_storage_path` for backwards-compat with Spotlight, the records list, and any consumer of `CoverArtCache.displayURL(for:)`.
 - `record_images.collection_id` is denormalised so PowerSync edition-3 rules can gate visibility with one subquery (the `member_record_images` stream). RLS uses the same `is_collection_member` / `is_collection_writer` helpers.
-- Bytes live in the same API cover store as the primary cover; `CoverArtCache.mirrorIfNeeded(image:)` handles Discogs → API cover store mirroring per row. The API keeps cover bytes in its bucket on Herman's Garage (`Backend/src/cover-store.ts`) and `cover_objects` as the RLS-checked index row (legacy rows with `bytes` are served from the row until `Backend/scripts/move-covers-to-storage.ts` moves them); see `Backend/deploy/README.md` (Object storage).
+- Bytes live in the same API cover store as the primary cover; `CoverArtCache.mirrorIfNeeded(image:)` handles Discogs → API cover store mirroring per row. The API keeps cover bytes in its bucket on Herman's Garage (`Backend/src/cover-store.ts`) and `cover_objects` as the RLS-checked index row (legacy rows with `bytes` are served from the row until `Backend/scripts/move-covers-to-storage.ts` moves them); see `docs/cover-storage.md` and `Backend/deploy/README.md` (Object storage).
 
 ### List sharing
 
