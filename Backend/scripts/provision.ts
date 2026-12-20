@@ -163,24 +163,42 @@ async function provisionSyncBody(client: PoolClient, config: DeploymentConfig) {
     `${exists ? 'alter publication powersync set' : 'create publication powersync for'} table ${tables}`
   )
 }
+export const syncStorageConnectionLimit = 32
 export async function provisionDatabases(
   client: PoolClient,
   config: DeploymentConfig
 ) {
   for (const name of [config.ownerRole, config.syncStorageRole]) {
-    const exists = (
+    // Herman's platform login roles allow eight connections. PowerSync holds
+    // eight storage connections while idle and about fourteen while clients
+    // sync, so at eight it is refused and retries; the storage role gets 32.
+    // Re-running this raises an existing storage role's limit and never lowers
+    // one an operator has set higher.
+    const limit =
+      name === config.syncStorageRole ? syncStorageConnectionLimit : 8
+    const existing = (
       await client.query(
-        'select rolsuper,rolcreatedb,rolcreaterole,rolreplication,rolbypassrls from pg_roles where rolname=$1',
+        'select rolsuper,rolcreatedb,rolcreaterole,rolreplication,rolbypassrls,rolconnlimit from pg_roles where rolname=$1',
         [name]
       )
     ).rows[0]
-    if (!exists)
+    if (!existing)
       await client.query(
-        // Matches Herman's platform login roles: NOINHERIT, eight connections.
-        `create role ${identifier(name)} login noinherit connection limit 8 nosuperuser nocreatedb nocreaterole noreplication nobypassrls`
+        `create role ${identifier(name)} login noinherit connection limit ${limit} nosuperuser nocreatedb nocreaterole noreplication nobypassrls`
       )
-    else if (Object.values(exists).some(Boolean))
-      throw new Error('Existing database owner has administrative privileges')
+    else {
+      const { rolconnlimit, ...privileges } = existing
+      if (Object.values(privileges).some(Boolean))
+        throw new Error('Existing database owner has administrative privileges')
+      if (
+        name === config.syncStorageRole &&
+        rolconnlimit !== -1 &&
+        rolconnlimit < limit
+      )
+        await client.query(
+          `alter role ${identifier(name)} connection limit ${limit}`
+        )
+    }
   }
   for (const [database, owner] of [
     [config.database, config.ownerRole],

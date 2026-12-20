@@ -5,7 +5,12 @@ import { beforeAll, afterAll, expect, test } from 'bun:test'
 import { Pool } from 'pg'
 import { validateRecoveryProof } from '../scripts/recovery-proof'
 import { deploymentConfig } from '../scripts/config'
-import { provisionRoles, provisionSync } from '../scripts/provision'
+import {
+  provisionDatabases,
+  provisionRoles,
+  provisionSync,
+  syncStorageConnectionLimit
+} from '../scripts/provision'
 const now = Date.parse('2026-11-20T12:00:00Z')
 const proof = {
   snapshotStartedAt: '2026-11-20T11:59:00Z',
@@ -161,6 +166,64 @@ integration(
           .rows[0].value
       ).toBe(wal)
     } finally {
+      client.release()
+    }
+  }
+)
+
+integration(
+  'storage provisioning raises the PowerSync storage role connection limit without lowering it',
+  async () => {
+    expect(syncStorageConnectionLimit).toBe(32)
+    const client = await pool!.connect()
+    const suffix = crypto.randomUUID().replaceAll('-', '').slice(0, 12)
+    const storage = `ci_storage_${suffix}`
+    const limit = async () =>
+      (
+        await client.query(
+          'select rolconnlimit from pg_roles where rolname=$1',
+          [storage]
+        )
+      ).rows[0].rolconnlimit
+    try {
+      const database = (await client.query('select current_database() as name'))
+        .rows[0].name as string
+      const local = {
+        ...config,
+        database,
+        syncStorageRole: storage,
+        syncStorageDatabase: storage
+      }
+      // A new role gets the raised limit; the owner keeps Herman's eight.
+      await provisionDatabases(client, local)
+      expect(await limit()).toBe(32)
+      expect(
+        (
+          await client.query(
+            'select rolconnlimit from pg_roles where rolname=$1',
+            [config.ownerRole]
+          )
+        ).rows[0].rolconnlimit
+      ).toBe(8)
+      // An existing role at the platform's eight is raised on re-run.
+      await client.query(`alter role "${storage}" connection limit 8`)
+      await provisionDatabases(client, local)
+      expect(await limit()).toBe(32)
+      // A limit an operator raised further is left alone.
+      await client.query(`alter role "${storage}" connection limit 64`)
+      await provisionDatabases(client, local)
+      expect(await limit()).toBe(64)
+      expect(
+        (
+          await client.query(
+            'select pg_get_userbyid(datdba) as owner from pg_database where datname=$1',
+            [storage]
+          )
+        ).rows[0].owner
+      ).toBe(storage)
+    } finally {
+      await client.query(`drop database if exists "${storage}"`)
+      await client.query(`drop role if exists "${storage}"`)
       client.release()
     }
   }
