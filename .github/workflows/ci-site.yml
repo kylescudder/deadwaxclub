@@ -1,5 +1,5 @@
 # Shared by every app (Scripts/SHARED_SITE.md); app values come from Site/app.json.
-name: Site · CI
+name: CI (site)
 on:
   pull_request:
     branches: [main]
@@ -21,6 +21,7 @@ env:
   API_URL: https://api.invalid
 jobs:
   check:
+    name: Check (site)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
