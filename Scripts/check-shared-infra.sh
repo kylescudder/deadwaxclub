@@ -7,8 +7,10 @@ normalized=$(mktemp)
 trap 'rm -f "$normalized"' EXIT
 while read -r expected path; do
   if [ "$path" = Backend/deploy/compose.yaml ]; then
-    # Only the app-prefixed service names may differ between apps.
-    sed -E "s/^  $project-(api|sync):$/  APP-\1:/" "$repo/$path" > "$normalized"
+    # Only the app-prefixed service names and `# app-only: begin`/`end`
+    # blocks (an app's own additions, such as object storage) may differ.
+    sed -E -e "s/^  $project-(api|sync):$/  APP-\1:/" \
+      -e '/^ *# app-only: begin$/,/^ *# app-only: end$/d' "$repo/$path" > "$normalized"
     actual=$normalized
   else
     actual="$repo/$path"
