@@ -88,6 +88,16 @@ jobs:
           xcodebuild test -project "$SCHEME.xcodeproj" -scheme "$SCHEME" \
             -configuration Debug -destination "platform=iOS Simulator,id=$simulator_id" \
             -resultBundlePath build/TestResults.xcresult CODE_SIGNING_ALLOWED=NO
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.4
+      # Hold every release, including a manual dispatch, to the same rule as
+      # iOS Build: no skipped, failed or retried tests and at least IOS_TESTS.
+      - name: Check every test ran
+        run: |
+          set -euo pipefail
+          . Scripts/ci/minimum-tests
+          bun Scripts/e2e/verify-xcresult.ts --minimum "$IOS_TESTS" --bundle "${SCHEME}Tests" build/TestResults.xcresult
       - name: Write App Store Connect API key
         run: |
           umask 077

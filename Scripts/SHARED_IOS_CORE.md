@@ -167,9 +167,10 @@ The shared files read app-specific values from these places only:
   `Scripts/ci/minimum-tests`. `Scripts/check-test-hygiene.sh` rejects committed
   focused, skipped, disabled, retried or placeholder tests in `<App>Tests/` and
   `<App>UITests/`; `ci-backend.yml` and `e2e.yml` apply both checks to the
-  backend and site suites. `ios-testflight.yml`
-  archives `main` with manual signing, verifies the release endpoints and the
-  archived configuration, and uploads to TestFlight.
+  backend and site suites. `ios-testflight.yml` runs the same unit tests and
+  the same result check before it archives `main` with manual signing,
+  verifies the release endpoints and the archived configuration, and uploads
+  to TestFlight, so a manual dispatch is held to `IOS_TESTS` too.
 
 ## Shared feature cores
 

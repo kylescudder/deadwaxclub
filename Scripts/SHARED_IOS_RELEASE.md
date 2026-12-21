@@ -25,8 +25,8 @@ App-specific release hooks:
   CI overrides team and build number at archive time, without editing the spec.
 - `Config/Secrets.xcconfig.example` supports credential-free simulator builds.
 - `Scripts/ci/minimum-tests` sets `IOS_TESTS`, the fewest unit tests the
-  simulator job must run. The job also fails on any failed, skipped or retried
-  test (`Scripts/e2e/verify-xcresult.ts`; `Scripts/e2e/verify-test-results.ts`
+  simulator job and the TestFlight release must run. Both also fail on any
+  failed, skipped or retried test (`Scripts/e2e/verify-xcresult.ts`; `Scripts/e2e/verify-test-results.ts`
   checks JUnit reports the same way) and on committed focused, skipped or
   placeholder tests (`Scripts/check-test-hygiene.sh`).
 
