@@ -34,7 +34,7 @@ The PowerSync image is pinned by digest in `compose.shared.yaml`. Updating it is
 ## Host prerequisites (DBA, once per app)
 
 1. **Database:** create it with Herman's platform tool, `scripts/provision-project.py <database>`. This creates `<database>_owner`/`<database>_runtime` with protected passwords and backup registration.
-2. **PowerSync storage:** run `PROVISION_DATABASE_URL=<DBA URL ending /postgres> bun scripts/provision-postgres.ts databases`. This adds the PowerSync storage role and database.
+2. **PowerSync storage:** run `PROVISION_DATABASE_URL=<DBA URL ending /postgres> bun scripts/provision-postgres.ts databases`. This adds the PowerSync storage role and database. The storage role allows 32 connections, not the platform's eight: PowerSync holds eight while idle and about fourteen while clients sync. Re-run it to raise an existing storage role to 32; it never lowers a higher limit.
 3. **Roles:** run `PROVISION_DATABASE_URL=<DBA URL for the app database> bun scripts/provision-postgres.ts roles`.
    - It creates the app-scoped runtime, request and recovery roles and grants the runtime membership in its request roles.
    - It removes the platform's default table grants to the runtime login, so the runtime gets only what migrations grant.
