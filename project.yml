@@ -24,7 +24,7 @@ packages:
     from: 4.6.1
   PostHog:
     url: https://github.com/PostHog/posthog-ios
-    from: 4.0.5
+    from: 4.8.0
 
 schemes:
   DeadWaxClub:
