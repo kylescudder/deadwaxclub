@@ -1,4 +1,4 @@
-name: iOS · TestFlight
+name: Release (iOS)
 
 # Shared release machinery. App-only configuration and archive checks live in
 # Scripts/ci/prepare-release.sh and Scripts/ci/verify-release.sh.

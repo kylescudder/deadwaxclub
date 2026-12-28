@@ -1,4 +1,4 @@
-name: iOS · Build
+name: Build (iOS)
 
 on:
   workflow_dispatch:
@@ -34,7 +34,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build and test for simulator
+    name: Check (iOS)
     runs-on: xcode-27
     timeout-minutes: 60
     env:

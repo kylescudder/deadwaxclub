@@ -171,6 +171,13 @@ The shared files read app-specific values from these places only:
   the same result check before it archives `main` with manual signing,
   verifies the release endpoints and the archived configuration, and uploads
   to TestFlight, so a manual dispatch is held to `IOS_TESTS` too.
+- **Check names.** Workflows and PR jobs follow the shared naming standard, so
+  rulesets name the same checks in every app. Workflows: `Build (iOS)`,
+  `Release (iOS)`, `CI (backend)`, `CI (site)`, `CI (auth)`, `E2E`,
+  `E2E (backend)`, `Release (backend)`, `Release (site)`. Jobs: `Check (iOS)`
+  (or `Build (iOS)` when the simulator job runs no tests), `Check (backend)`,
+  `Check (site)`, `Check (auth)`, `E2E` and `E2E (backend)`. Rename a check in
+  every app at once and update the rulesets with it.
 
 ## Shared feature cores
 

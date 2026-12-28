@@ -2,7 +2,7 @@
 # Publishes a checked, attested image for every commit on main that changes the
 # site (workflow_dispatch redeploys on demand). GitHub holds only webhook/Access
 # credentials, never machine shell access.
-name: Site · Release
+name: Release (site)
 
 on:
   push:

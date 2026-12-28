@@ -1,7 +1,7 @@
 # Publishes a checked, attested image for every commit on main that changes the
 # API (workflow_dispatch redeploys on demand), then asks Herman to deploy it. GitHub holds
 # only webhook/Access credentials, never machine shell access.
-name: Backend · Release
+name: Release (backend)
 
 on:
   push:
