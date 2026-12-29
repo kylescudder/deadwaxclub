@@ -78,7 +78,14 @@ jobs:
       - name: Tests
         run: |
           set -o pipefail
-          simulator_id="$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/{print $2; exit}')"
+          # iOS 27.0 simulators can hang the xcode-27 image of 2026-12-16
+          # (runner-images issue 15609). Use iOS 27.2, else any iPhone.
+          simulators="$(xcrun simctl list devices available)"
+          simulator_id="$(awk -F '[()]' '/^-- /{os=$0} os=="-- iOS 27.2 --" && /iPhone 18 Pro \(/{print $2; exit}' <<< "$simulators")"
+          if [ -z "$simulator_id" ]; then
+            echo '::warning::No iPhone 18 Pro on iOS 27.2; using the first available iPhone'
+            simulator_id="$(awk -F '[()]' '/iPhone/{print $2; exit}' <<< "$simulators")"
+          fi
           test -n "$simulator_id" || (echo '::error::No available iPhone simulator' && exit 1)
           xcodebuild test -project "$SCHEME.xcodeproj" -scheme "$SCHEME" \
             -configuration Debug -destination "platform=iOS Simulator,id=$simulator_id" \

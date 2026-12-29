@@ -161,7 +161,8 @@ The shared files read app-specific values from these places only:
   `OTHER_SWIFT_FLAGS: $(inherited) -module-alias AppUnderTest=<App>` in
   `project.yml`, so `Shared*Tests.swift` never name an app.
 - **CI.** `ios-build.yml` runs the shared checks, an unsigned simulator build
-  and the unit tests on any available iPhone simulator. It then fails the run
+  and the unit tests on an iPhone 18 Pro simulator on iOS 27.2, or any
+  available iPhone if the runner lacks one. It then fails the run
   if any test failed, skipped, needed a retry or went missing: `Scripts/e2e/verify-xcresult.ts`
   reads the result bundle and compares it with `IOS_TESTS` in the app's
   `Scripts/ci/minimum-tests`. `Scripts/check-test-hygiene.sh` rejects committed
